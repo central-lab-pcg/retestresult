@@ -430,7 +430,7 @@ dialog .db{max-height:70vh}
     <span class="grow"></span>
     <div class="seg" role="group" aria-label="มุมมอง">
       <button data-view="list" aria-pressed="true">รายการ</button>
-      <button data-view="summary" aria-pressed="false">สรุปเดือนนี้</button>
+      <button data-view="summary" aria-pressed="false">สรุป</button>
     </div>
   </div>
 
@@ -659,11 +659,12 @@ const WORKER_URL = "https://retestresult.imguy2727.workers.dev";   // เช่�
 let cfg = { api:store.get("api",""), tok:store.get("tok",""), th:+store.get("th",5), late:+store.get("late",3), theme:store.get("theme","") };
 let opts = {requester:[], test_item:[], comparison:["Consistent","Inconsistent","Pending"], root_cause:[]};
 const NOW = new Date();
-let year = NOW.getFullYear(), month = NOW.getMonth()+1;   // เปิดที่เดือนปัจจุบัน
+let year = NOW.getFullYear(), month = 0;   // 0 = ทั้งปี (เปิดมาเห็นทุกตัวอย่าง แล้วค่อยกรองเดือน/สถานะ)
+const ML = () => month ? MONTHS_FULL[month-1] : "ทั้งปี";
 let view = "list";
 const TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>`;
 const picked = new Set();
-let yearRows = [], fStatus = "", editing = null, formStatus = "check", labInfo = null;
+let yearRows = [], fStatus = "all", editing = null, formStatus = "check", labInfo = null;
 
 function applyTheme(){ if(cfg.theme) document.documentElement.dataset.theme=cfg.theme; else delete document.documentElement.dataset.theme; }
 applyTheme();
@@ -749,20 +750,21 @@ async function boot(){
 }
 
 /* ---------- month sheets */
-const monthRows = () => yearRows.filter(r => (r.eff_date||"").slice(0,7) === ym(year,month));
+const monthRows = () => month ? yearRows.filter(r => (r.eff_date||"").slice(0,7) === ym(year,month)) : yearRows;
 function renderSheets(){
   const cnt = Array(12).fill(0); yearRows.forEach(r=>{ const m=+(r.eff_date||"").slice(5,7); if(m) cnt[m-1]++; });
   const years=[]; for(let y=NOW.getFullYear()+1; y>=NOW.getFullYear()-4; y--) years.push(y);
   $("#sheets").innerHTML = `<select class="year" id="yearSel" aria-label="ปี">${years.map(y=>`<option ${y===year?"selected":""}>${y}</option>`).join("")}</select>`+
+    `<button class="sheet ${yearRows.length?"":"zero"}" role="tab" data-m="0" aria-selected="${month===0}" title="ทุกเดือนของปี ${year}"><b>ทั้งปี</b><small>${yearRows.length}</small></button>`+
     MONTHS.map((n,i)=>{
       const isNow = year===NOW.getFullYear() && i===NOW.getMonth();
       return `<button class="sheet ${isNow?"now":""} ${cnt[i]?"":"zero"}" role="tab" data-m="${i+1}" aria-selected="${i+1===month}" title="${MONTHS_FULL[i]} ${year}${isNow?" (เดือนปัจจุบัน)":""}"><b>${n}</b><small>${cnt[i]}</small></button>`;
     }).join("");
-  $("#yearSel").onchange = e => { year=+e.target.value; month = year===NOW.getFullYear()? NOW.getMonth()+1 : 1; fStatus=""; loadYear().catch(err=>toast(err.message)); };
+  $("#yearSel").onchange = e => { year=+e.target.value; month = 0; fStatus="all"; loadYear().catch(err=>toast(err.message)); };
   const sel=$("#sheets .sheet[aria-selected=true]"); if(sel) sel.scrollIntoView({block:"nearest",inline:"center"});
-  $("#monthTitle").textContent = `${MONTHS_FULL[month-1]} ${year}`;
+  $("#monthTitle").textContent = `${ML()} ${year}`;
 }
-$("#sheets").addEventListener("click",e=>{ const b=e.target.closest(".sheet"); if(!b) return; month=+b.dataset.m; fStatus=""; renderAll(); });
+$("#sheets").addEventListener("click",e=>{ const b=e.target.closest(".sheet"); if(!b) return; month=+b.dataset.m; fStatus="all"; renderAll(); });
 
 /* ---------- list */
 const filterActive = () => !!($("#q").value.trim()||$("#fReq").value||$("#fItem").value||$("#fCmp").value||$("#fMethod").value);
@@ -849,8 +851,8 @@ function renderList(){
   $("#clearF").hidden = !filterActive();
   if(filterActive() && !fStatus){ $("#count").textContent = `พบ ${list.length} รายการ · ค้นทั้งปี ${year} ทุกสถานะ`; }
   else $("#count").textContent = fStatus==="all" ? `${list.length} รายการ · รวมทุกสถานะ` : fStatus ? `${list.length} รายการ · ${STATUS[SI[fStatus]].t}` : `ค้าง ${list.length} รายการ${nClosed?` · ปิดแล้ว ${nClosed} (กดการ์ด “ปิดงาน” เพื่อดู)`:""}`;
-  if(!list.length && !fStatus && nClosed && nClosed===all.length){ showEmpty(`ไม่มีงานค้างใน${MONTHS_FULL[month-1]} ✓ ปิดงานครบแล้ว ${nClosed} รายการ (กดการ์ด “ปิดงาน” เพื่อดู)`); return; }
-  if(!list.length){ showEmpty(monthRows().length ? "ไม่มีรายการที่ตรงกับตัวกรอง" : `ยังไม่มีรายการ Re-test ใน${MONTHS_FULL[month-1]} ${year} · กด “เพิ่มรายการ” เพื่อเริ่มบันทึก`); return; }
+  if(!list.length && !fStatus && nClosed && nClosed===all.length){ showEmpty(`ไม่มีงานค้างใน${ML()} ✓ ปิดงานครบแล้ว ${nClosed} รายการ (กดการ์ด “ปิดงาน” เพื่อดู)`); return; }
+  if(!list.length){ showEmpty(monthRows().length ? "ไม่มีรายการที่ตรงกับตัวกรอง" : `ยังไม่มีรายการ Re-test ใน${ML()} ${year} · กด “เพิ่มรายการ” เพื่อเริ่มบันทึก`); return; }
   $("#empty").hidden = true;
   setTimeout(updSel);
   // รวมแถว (merge) ที่เป็นคำขอเดียวกัน: Lab No. + Date + Requested และรวม Seq เดียวกัน
@@ -885,7 +887,7 @@ function renderList(){
       + (ri.kind==="switch" && ri.from ? ` re-switch from-${ri.from.includes("NIR")&&!ri.from.includes("WC")?"nir":"wc"}` : "");
     return `<tr data-id="${r.id}" class="${allPicked?"picked":""}${gSpan?" gstart":""}${reCls}">
       ${gSpan?`<td class="sel mg"${rs(gSpan)}><input type="checkbox" data-picklab="${gIds.join(",")}" ${allPicked?"checked":""} aria-label="เลือก Lab No. ${esc(r.lab_no)}"></td>`:""}
-      ${dSpan?`<td class="mg"${rs(dSpan)}>${fmtDate(r.retest_date)}${filterActive() && (r.eff_date||"").slice(0,7)!==ym(year,month)?`<div class="sm-note">ชีต ${MONTHS[+(r.eff_date||"").slice(5,7)-1]||"?"}</div>`:""}${age!==null&&age>=0?`<div class="age ${age>=cfg.late?"late":""}">ค้าง ${age} วัน</div>`:""}</td>
+      ${dSpan?`<td class="mg"${rs(dSpan)}>${fmtDate(r.retest_date)}${month && filterActive() && (r.eff_date||"").slice(0,7)!==ym(year,month)?`<div class="sm-note">ชีต ${MONTHS[+(r.eff_date||"").slice(5,7)-1]||"?"}</div>`:""}${age!==null&&age>=0?`<div class="age ${age>=cfg.late?"late":""}">ค้าง ${age} วัน</div>`:""}</td>
       <td class="mg"${rs(dSpan)}>${esc(r.requester)}</td>`:""}
       ${gSpan?`<td class="lab mg"${rs(gSpan)}>${esc(r.lab_no)}${gSpan>1?`<span class="round">${gSpan} รายการ</span>`:""}</td>`:""}
       ${sSpan?`<td class="mg"${rs(sSpan)}>${r.seq?`<b>${esc(r.seq)}</b>`:'<span class="muted">—</span>'}</td>
@@ -954,7 +956,7 @@ function renderSummary(){
     ["ค่าวิเคราะห์เปลี่ยนแปลง", inc], ["WC / NIR", `${rows.filter(r=>+r.wc).length} / ${rows.filter(r=>+r.nir).length}`]
   ].map(([l,v])=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
 
-  $("#rcTitle").textContent = `Root cause — ${MONTHS_FULL[month-1]} ${year}`;
+  $("#rcTitle").textContent = `Root cause — ${ML()} ${year}`;
   $("#rcCap").textContent = closed.length ? `จากงานที่ปิดแล้ว ${closed.length} งาน (ยังค้าง ${rows.length-closed.length} งาน ยังไม่นับ)` : "";
   rcBars($("#chRoot"), rcList(rows), closed.length);
 
@@ -1130,7 +1132,7 @@ async function save(){
     }
     toast(editing ? `บันทึกการแก้ไขแล้ว${added?` · เพิ่มอีก ${added} Test item ใน Lab No. ${data.lab_no}`:""}` : "เพิ่มรายการแล้ว"); closeDrawer();
     const sy=+(saved.eff_date||"").slice(0,4), sm=+(saved.eff_date||"").slice(5,7);
-    if(sy && sm && (sy!==year || sm!==month)){ year=sy; month=sm; toast(`บันทึกแล้ว · ไปที่ชีต ${MONTHS_FULL[sm-1]} ${sy}`); }
+    if(sy && sm && (sy!==year || (month && sm!==month))){ year=sy; if(month) month=sm; }
     loadYear();
   }catch(e){ toast(e.message); }
 }
@@ -1271,7 +1273,7 @@ async function saveNew(){
     }
     closeDrawer();
     const sy=+(saved.eff_date||"").slice(0,4), sm=+(saved.eff_date||"").slice(5,7);
-    if(sy && sm && (sy!==year || sm!==month)){ year=sy; month=sm; }
+    if(sy && sm && (sy!==year || (month && sm!==month))){ year=sy; if(month) month=sm; }
     toast(`เพิ่มแล้ว · Lab No. ${base.lab_no} · ${groups.length} Seq · ${ok} Test item`);
   }catch(e){ toast(`${e.message}${ok?` (บันทึกไปแล้ว ${ok} รายการ)`:""}`); }
   finally{ b.disabled=false; loadYear(); }
@@ -1324,10 +1326,10 @@ function exportExcel(wholeYear){
     XLSX.writeFile(wb, `Retest_${year}.xlsx`);
   }else{
     const rows=exportRows(filtered()); if(!rows.length){ toast("ไม่มีข้อมูลให้ส่งออก"); return; }
-    const label=`${MONTHS[month-1]} ${year}`;
+    const label= month ? `${MONTHS[month-1]} ${year}` : `ทั้งปี ${year}`;
     XLSX.utils.book_append_sheet(wb, sheetFrom(rows), label);
     XLSX.utils.book_append_sheet(wb, rcSummarySheet([{label,rows}]), "สรุป Root cause");
-    XLSX.writeFile(wb, `Retest_${ym(year,month)}.xlsx`);
+    XLSX.writeFile(wb, `Retest_${month?ym(year,month):year}.xlsx`);
   }
   toast("ส่งออก Excel แล้ว");
 }
@@ -1338,7 +1340,7 @@ function exportPDF(){
   const cnt=k=>rows.filter(r=>r.status===k).length;
   const rc=rcList(rows);
   const now=new Date().toLocaleString("th-TH-u-ca-gregory",{dateStyle:"medium",timeStyle:"short"});
-  $("#printArea").innerHTML=`<h1>Chemical Testing Re-test Record — ${MONTHS_FULL[month-1]} ${year}</h1>
+  $("#printArea").innerHTML=`<h1>Chemical Testing Re-test Record — ${ML()} ${year}</h1>
     <div class="meta">พิมพ์เมื่อ ${now}${$("#me").value?` · โดย ${esc($("#me").value)}`:""} · ${rows.length} รายการ${fStatus && fStatus!=="all"?` · สถานะ: ${STATUS[SI[fStatus]].t}`:""}</div>
     <div class="sum">${STATUS.map(s=>`<span>${s.t}: <b>${cnt(s.k)}</b></span>`).join("")}${rc.length?`<span>Root cause: ${rc.map(x=>`${esc(x.k)} <b>${x.v}</b>`).join(", ")}</span>`:""}</div>
     <table><thead><tr><th>Date</th><th>Requested</th><th>Lab No.</th><th>Seq</th><th>Sample</th><th>Receive</th><th>Send Sample</th><th>Test Item</th><th>Original</th><th>Re-test</th><th>ผลเปรียบเทียบ</th><th>Root Cause</th><th>Status</th></tr></thead>
@@ -1388,7 +1390,7 @@ function printSheet(rows, sendDate){
 window.addEventListener("afterprint",()=>{ $("#printArea").innerHTML=""; });
 
 /* ---------- events */
-$("#track").addEventListener("click",e=>{ const b=e.target.closest(".stage"); if(!b) return; fStatus = fStatus===b.dataset.s?"":b.dataset.s; renderList(); });
+$("#track").addEventListener("click",e=>{ const b=e.target.closest(".stage"); if(!b) return; fStatus = fStatus===b.dataset.s?"all":b.dataset.s; renderList(); });
 $("#rows").addEventListener("click",e=>{
   const a=e.target.closest("[data-adv]"); if(a){ e.stopPropagation(); advance(a.dataset.adv); return; }
   const rb=e.target.closest("[data-re]"); if(rb){ e.stopPropagation(); openReMenu(+rb.dataset.re, rb); return; }
@@ -1531,8 +1533,8 @@ $("#reGo").onclick=async()=>{
       orig_wc:r.orig_wc, orig_wc_result:r.orig_wc_result, orig_nir:r.orig_nir, orig_nir_result:r.orig_nir_result, original_result:r.original_result,
       wc:c.wc, nir:c.nir, status:"check", comparison:"Pending", prev_id:r.id, re_kind:c.kind, re_from:c.from })});
     $("#dlgRe").close(); if(editing) closeDrawer();
-    const ty=+t.slice(0,4), tm=+t.slice(5,7); if(ty!==year||tm!==month){ year=ty; month=tm; }
-    fStatus=""; toast(c.kind==="again" ? `สร้าง Re-อีกครั้งแล้ว · ${r.lab_no} ${r.test_item}` : `สร้าง Re ${c.from} → ${c.now} แล้ว · ${r.lab_no} ${r.test_item}`);
+    const ty=+t.slice(0,4), tm=+t.slice(5,7); if(ty!==year||(month && tm!==month)){ year=ty; if(month) month=tm; }
+    toast(c.kind==="again" ? `สร้าง Re-อีกครั้งแล้ว · ${r.lab_no} ${r.test_item}` : `สร้าง Re ${c.from} → ${c.now} แล้ว · ${r.lab_no} ${r.test_item}`);
     loadYear();
   }catch(e){ toast(e.message); }
   finally{ $("#reGo").disabled=false; }
