@@ -380,6 +380,19 @@ dialog .db{max-height:70vh}
 .undobar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:35;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);padding:10px 10px 10px 18px;border-radius:12px;font-size:14.5px;box-shadow:0 12px 30px -10px rgba(0,0,0,.4);max-width:calc(100vw - 32px)}
 .undobar .btn{background:var(--bg);color:var(--ink);border-color:var(--bg);font-weight:700}
 .undox{border:0;background:none;color:var(--bg);font-size:20px;cursor:pointer;padding:0 6px;opacity:.7}
+/* ปุ่มเพิ่มรายการ: สไตล์เดียวกับการ์ดสถานะ */
+.addcard{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;gap:10px;padding:7px 18px 7px 10px;border:1px solid var(--line);border-radius:14px;background:var(--panel);cursor:pointer;text-align:left;color:var(--ink);
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .35s ease,border-color .2s}
+.addcard::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 18% 40%,color-mix(in srgb,var(--mint) 70%,transparent) 0%,transparent 70%);opacity:.8}
+.addcard .aico{width:40px;height:40px;flex:none;transition:transform .45s cubic-bezier(.34,1.56,.64,1)}
+.addcard .aico svg{width:100%;height:100%;display:block}
+.addcard .atx{display:flex;flex-direction:column;line-height:1.2}
+.addcard .atx b{font-size:15.5px;font-weight:700}
+.addcard .atx small{font-size:12px;color:var(--muted)}
+.addcard:hover{transform:translateY(-3px);border-color:var(--mint);box-shadow:0 12px 22px -12px color-mix(in srgb,var(--mint) 90%,transparent)}
+.addcard:hover .aico{transform:scale(1.15) rotate(-6deg)}
+.addcard:active{transform:translateY(0)}
+@media (prefers-reduced-motion:reduce){.addcard:hover,.addcard:hover .aico{transform:none}}
 .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40}
 .toast.show{opacity:1}
 
@@ -424,7 +437,16 @@ dialog .db{max-height:70vh}
     </div>
     <button class="btn" id="btnUndo" hidden>↶ เลิกลบล่าสุด</button>
     <button class="btn" id="btnSettings">ตั้งค่า</button>
-    <button class="btn primary" id="btnNew">เพิ่มรายการ</button>
+    <button class="addcard" id="btnNew" aria-label="เพิ่มรายการ Re-test">
+      <span class="aico" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="var(--icl)" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+        <rect x="10" y="12" width="32" height="42" rx="4" fill="var(--paper)"/>
+        <rect x="18" y="7" width="16" height="9" rx="3" fill="var(--grey)"/>
+        <path d="M17 27h18M17 34h14M17 41h9"/>
+        <circle cx="44" cy="44" r="13" fill="var(--mint)"/>
+        <path d="M44 37.5v13M37.5 44h13" stroke-width="3.4"/>
+      </svg></span>
+      <span class="atx"><b>เพิ่มรายการ</b><small>Re-test ใหม่</small></span>
+    </button>
   </header>
 
   <div class="sheets" id="sheets" role="tablist" aria-label="เดือน"></div>
